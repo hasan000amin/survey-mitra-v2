@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Survey Mitra</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    .fade-in { animation: fadeIn .4s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased flex items-center justify-center p-4">
+  <div class="w-full max-w-sm fade-in">
+    <div class="text-center mb-8">
+      <div class="w-14 h-14 bg-indigo-600/20 border border-indigo-500/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-shield-halved text-indigo-400 text-xl"></i>
+      </div>
+      <h1 class="text-xl font-semibold">Admin Login</h1>
+      <p class="text-xs text-zinc-600 mt-1">Survey Kepuasan Mitra</p>
+    </div>
+
+    <div id="alert" class="hidden mb-4 px-4 py-3 rounded-xl text-sm font-medium"></div>
+
+    <form id="loginForm" class="space-y-3">
+      <div>
+        <label class="block text-xs text-zinc-500 mb-1.5">Username</label>
+        <input id="username" type="text" required autocomplete="username"
+          class="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-100 placeholder-zinc-700 focus:ring-1 focus:ring-indigo-500/40 focus:border-indigo-500/40 transition-all"
+          placeholder="Masukkan username">
+      </div>
+      <div>
+        <label class="block text-xs text-zinc-500 mb-1.5">Password</label>
+        <input id="password" type="password" required autocomplete="current-password"
+          class="w-full bg-zinc-900/80 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-100 placeholder-zinc-700 focus:ring-1 focus:ring-indigo-500/40 focus:border-indigo-500/40 transition-all"
+          placeholder="Masukkan password">
+      </div>
+      <button type="submit" id="loginBtn"
+        class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-sm font-semibold transition-all hover:-translate-y-0.5 mt-2 disabled:opacity-50">
+        Masuk
+      </button>
+    </form>
+
+    <div class="mt-6 text-center">
+      <a href="/" class="text-xs text-zinc-600 hover:text-indigo-400 transition-colors">
+        <i class="fas fa-arrow-left mr-1"></i>Kembali ke Survey
+      </a>
+    </div>
+  </div>
+
+  <script>
+    if (localStorage.getItem('token')) window.location.href = '/app';
+
+    function showAlert(msg, type='error') {
+      const el = document.getElementById('alert');
+      el.className = `mb-4 px-4 py-3 rounded-xl text-sm font-medium ${type==='error'?'bg-red-500/10 border border-red-500/30 text-red-400':'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'}`;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      btn.textContent = 'Masuk...';
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: document.getElementById('password').value
+          })
+        });
+        const d = await r.json();
+        if (d.success) {
+          localStorage.setItem('token', d.token);
+          localStorage.setItem('role', d.role);
+          showAlert('Berhasil! Mengarahkan...', 'success');
+          setTimeout(() => window.location.href = '/app', 600);
+        } else {
+          showAlert(d.error || 'Login gagal');
+          btn.disabled = false;
+          btn.textContent = 'Masuk';
+        }
+      } catch {
+        showAlert('Kesalahan jaringan');
+        btn.disabled = false;
+        btn.textContent = 'Masuk';
+      }
+    });
+  </script>
+</body>
+</html>

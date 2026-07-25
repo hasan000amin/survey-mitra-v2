@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Survey Mitra</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.1/dist/css/tabulator_midnight.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.1/dist/js/tabulator.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn .3s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    .tabulator .tabulator-header { background: #18181b !important; border-bottom: 1px solid #27272a !important; }
+    .tabulator .tabulator-header .tabulator-col { background: #18181b !important; border-right: 1px solid #27272a !important; }
+    .tabulator .tabulator-row { background: #09090b !important; border-bottom: 1px solid #18181b !important; }
+    .tabulator .tabulator-row.tabulator-row-even { background: #09090b !important; }
+    .tabulator .tabulator-row:hover { background: #18181b !important; }
+    .tabulator .tabulator-tableholder { background: #09090b !important; }
+    .tabulator .tabulator-footer { background: #18181b !important; border-top: 1px solid #27272a !important; }
+    .modal-bg { background: rgba(0,0,0,.7); backdrop-filter: blur(4px); }
+    input, select, textarea { transition: all .15s; }
+    .btn-action { @apply w-8 h-8 rounded-lg border-0 cursor-pointer inline-flex items-center justify-center text-xs transition-all hover:-translate-y-0.5; }
+    .chart-card { background: #09090b; border: 1px solid #27272a; border-radius: 1rem; padding: 1.25rem; }
+    .tab-nav { display: flex; gap: 0.25rem; background: #18181b; border-radius: 0.75rem; padding: 0.25rem; }
+    .tab-btn { flex:1; padding: 0.5rem 1rem; border-radius: 0.5rem; font-size: 0.75rem; font-weight: 500; cursor: pointer; border: 0; transition: all 0.2s; color: #71717a; background: transparent; }
+    .tab-btn.active { background: #312e81; color: #a5b4fc; }
+    .tab-btn:hover:not(.active) { background: #27272a; color: #a1a1aa; }
+    .star { color: #C9A84C; letter-spacing: 1px; }
+    .star-off { color: #3f3f46; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 antialiased">
+<div id="appRoot" class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 border-b border-zinc-800/60 bg-zinc-900/50 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="w-8 h-8 bg-indigo-600/20 border border-indigo-500/30 rounded-xl flex items-center justify-center">
+          <i class="fas fa-chart-simple text-indigo-400 text-sm"></i>
+        </span>
+        <span class="font-semibold text-sm">Dashboard</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="semesterBadge" class="text-xs bg-zinc-800 px-3 py-1.5 rounded-lg text-zinc-400"></span>
+        <button onclick="logout()" class="text-xs text-zinc-500 hover:text-red-400 transition-colors">
+          <i class="fas fa-right-from-bracket mr-1"></i>Keluar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 py-5 space-y-5">
+    <!-- Stats -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="bg-zinc-900/60 border border-zinc-800/40 rounded-xl p-4 text-center">
+        <div class="text-2xl font-semibold text-zinc-100" id="statTotal">-</div>
+        <div class="text-xs text-zinc-600 mt-1">Total Survei</div>
+      </div>
+      <div class="bg-zinc-900/60 border border-zinc-800/40 rounded-xl p-4 text-center">
+        <div class="text-2xl font-semibold text-indigo-400" id="statAvg">-</div>
+        <div class="text-xs text-zinc-600 mt-1">Rata-rata</div>
+      </div>
+      <div class="bg-zinc-900/60 border border-zinc-800/40 rounded-xl p-4 text-center">
+        <div class="text-xl font-semibold" id="statLevel">-</div>
+        <div class="text-xs text-zinc-600 mt-1">Tingkat Kepuasan</div>
+      </div>
+      <div class="bg-zinc-900/60 border border-zinc-800/40 rounded-xl p-4">
+        <select id="semesterFilter" onchange="loadData()" class="w-full bg-transparent text-sm text-zinc-300 border border-zinc-800 rounded-lg px-3 py-2">
+          <option value="">Semua Semester</option>
+        </select>
+        <div class="text-xs text-zinc-600 mt-2">Filter Semester</div>
+      </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <div class="tab-nav">
+      <button class="tab-btn active" onclick="switchTab('table')"><i class="fas fa-table mr-1.5"></i>Data</button>
+      <button class="tab-btn" onclick="switchTab('charts')"><i class="fas fa-chart-bar mr-1.5"></i>Analitik</button>
+      <button class="tab-btn" onclick="switchTab('semester')"><i class="fas fa-calendar mr-1.5"></i>Semester</button>
+    </div>
+
+    <!-- Tab: Data Table -->
+    <div id="tab-table" class="space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="exportExcel()" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-xs font-medium transition-all">
+          <i class="fas fa-file-excel mr-1.5"></i>Excel
+        </button>
+        <button onclick="exportWord()" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-xs font-medium transition-all">
+          <i class="fas fa-file-word mr-1.5"></i>Word
+        </button>
+        <button onclick="importExcel()" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-xs font-medium transition-all">
+          <i class="fas fa-file-import mr-1.5"></i>Import
+        </button>
+        <span class="text-xs text-zinc-700 ml-auto" id="dataCount"></span>
+      </div>
+      <div class="bg-zinc-900/40 border border-zinc-800/40 rounded-2xl overflow-hidden">
+        <div id="surveyTable" class="text-xs"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Charts -->
+    <div id="tab-charts" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Bar Chart -->
+        <div class="chart-card lg:col-span-2">
+          <h3 class="text-xs font-semibold text-zinc-400 mb-3"><i class="fas fa-chart-bar mr-1.5 text-indigo-400"></i>Rata-rata per Aspek</h3>
+          <div style="height:300px"><canvas id="chartBar"></canvas></div>
+        </div>
+        <!-- Doughnut -->
+        <div class="chart-card">
+          <h3 class="text-xs font-semibold text-zinc-400 mb-3"><i class="fas fa-chart-pie mr-1.5 text-indigo-400"></i>Distribusi Kepuasan</h3>
+          <div style="height:280px"><canvas id="chartDoughnut"></canvas></div>
+        </div>
+        <!-- Radar -->
+        <div class="chart-card">
+          <h3 class="text-xs font-semibold text-zinc-400 mb-3"><i class="fas fa-chart-line mr-1.5 text-indigo-400"></i>Profil Aspek</h3>
+          <div style="height:280px"><canvas id="chartRadar"></canvas></div>
+        </div>
+        <!-- Per-Question Detail -->
+        <div class="chart-card lg:col-span-2">
+          <h3 class="text-xs font-semibold text-zinc-400 mb-3"><i class="fas fa-list-ol mr-1.5 text-indigo-400"></i>Detail per Aspek</h3>
+          <div id="questionDetailList" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab: Semester -->
+    <div id="tab-semester" class="hidden">
+      <div class="max-w-lg mx-auto space-y-4">
+        <!-- Add Semester -->
+        <div class="bg-zinc-900/60 border border-zinc-800/40 rounded-2xl p-5 space-y-4">
+          <h3 class="text-sm font-semibold"><i class="fas fa-plus-circle text-indigo-400 mr-2"></i>Tambah Semester</h3>
+          <div class="flex gap-2">
+            <input id="newSemester" placeholder="e.g. Genap 2026-2027" class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-700">
+            <button onclick="addSemester()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-sm font-semibold transition-all">Tambah</button>
+          </div>
+        </div>
+        <!-- Semester List -->
+        <div class="bg-zinc-900/60 border border-zinc-800/40 rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-semibold"><i class="fas fa-list text-indigo-400 mr-2"></i>Daftar Semester</h3>
+          <div id="semesterListFull" class="space-y-2"></div>
+          <div id="semesterEmpty" class="text-center py-6 text-zinc-600 text-sm hidden">
+            <i class="fas fa-calendar-times text-2xl mb-2 block"></i>Belum ada semester
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Edit Modal -->
+<div id="editModal" class="hidden fixed inset-0 z-50 modal-bg flex items-center justify-center p-4">
+  <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl fade-in">
+    <div class="sticky top-0 bg-zinc-900 border-b border-zinc-800 px-5 py-3.5 flex items-center justify-between">
+      <h3 class="text-sm font-semibold"><i class="fas fa-edit text-indigo-400 mr-2"></i>Edit Data</h3>
+      <button onclick="closeEdit()" class="text-zinc-600 hover:text-zinc-400"><i class="fas fa-times"></i></button>
+    </div>
+    <form id="editForm" class="p-5 space-y-3">
+      <input type="hidden" id="editId">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="block text-xs text-zinc-500 mb-1">Nama Instansi</label><input id="e_instansi" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100"></div>
+        <div><label class="block text-xs text-zinc-500 mb-1">Tingkatan</label>
+          <select id="e_tingkatan" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100">
+            <option>Pusat</option><option>Provinsi</option><option>Kabupaten/Kota</option><option>Lainnya</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="block text-xs text-zinc-500 mb-1">Alamat</label><input id="e_alamat" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100"></div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="block text-xs text-zinc-500 mb-1">Responden</label><input id="e_responden" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100"></div>
+        <div><label class="block text-xs text-zinc-500 mb-1">Jabatan</label><input id="e_jabatan" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100"></div>
+      </div>
+      <div><label class="block text-xs text-zinc-500 mb-1">Deskripsi</label><textarea id="e_deskripsi" rows="2" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100 resize-y"></textarea></div>
+      <div class="space-y-3">
+        <p class="text-xs text-zinc-500 font-medium">Rating (1-5)</p>
+        <div class="grid grid-cols-5 gap-2" id="editRatings">
+          <div><label class="text-xs text-zinc-600 block mb-1">Q1</label><select id="e_q1" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q2</label><select id="e_q2" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q3</label><select id="e_q3" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q4</label><select id="e_q4" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q5</label><select id="e_q5" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q6</label><select id="e_q6" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q7</label><select id="e_q7" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q8</label><select id="e_q8" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q9</label><select id="e_q9" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div><label class="text-xs text-zinc-600 block mb-1">Q10</label><select id="e_q10" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-2 text-sm text-zinc-100"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="submit" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-sm font-semibold transition-all">Simpan</button>
+        <button type="button" onclick="closeEdit()" class="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-sm transition-all">Batal</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div id="importModal" class="hidden fixed inset-0 z-50 modal-bg flex items-center justify-center p-4">
+  <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl fade-in">
+    <h3 class="text-sm font-semibold mb-4"><i class="fas fa-file-import text-indigo-400 mr-2"></i>Import Excel</h3>
+    <input type="file" id="importFile" accept=".xlsx,.xls" class="w-full text-sm text-zinc-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-zinc-800 file:text-zinc-300 hover:file:bg-zinc-700 file:cursor-pointer">
+    <div class="flex gap-2 mt-5">
+      <button onclick="doImport()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-sm font-semibold transition-all">Import</button>
+      <button onclick="closeImport()" class="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-sm transition-all">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Semester Modal -->
+<div id="editSemesterModal" class="hidden fixed inset-0 z-50 modal-bg flex items-center justify-center p-4">
+  <div class="bg-zinc-900 border border-zinc-800 rounded-2xl w-full max-w-sm p-6 shadow-2xl fade-in">
+    <h3 class="text-sm font-semibold mb-4"><i class="fas fa-pen text-indigo-400 mr-2"></i>Edit Semester</h3>
+    <input type="hidden" id="editSemOld">
+    <div><label class="block text-xs text-zinc-500 mb-1">Nama Semester</label><input id="editSemNew" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-zinc-100"></div>
+    <div class="flex gap-2 mt-4">
+      <button onclick="saveEditSemester()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-sm font-semibold transition-all">Simpan</button>
+      <button onclick="closeEditSemester()" class="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-sm transition-all">Batal</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Auth ──
+function getToken() { return localStorage.getItem('token'); }
+function checkAuth() { if (!getToken()) { window.location.href='/login'; return false; } return true; }
+
+async function api(url, opts={}) {
+  const h = { Authorization: 'Bearer ' + getToken(), ...opts.headers };
+  const r = await fetch(url, { ...opts, headers: h });
+  if (r.status===401) { localStorage.removeItem('token'); window.location.href='/login'; }
+  return r;
+}
+
+function logout() { localStorage.removeItem('token'); window.location.href='/login'; }
+
+// ── Toast ──
+function toast(msg, type='success') {
+  let c = document.getElementById('toastC');
+  if (!c) { c=document.createElement('div'); c.id='toastC'; c.className='fixed top-4 right-4 z-[9999] flex flex-col gap-2'; document.body.appendChild(c); }
+  const el=document.createElement('div');
+  const s = {success:'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',error:'bg-red-500/10 border-red-500/30 text-red-400',info:'bg-indigo-500/10 border-indigo-500/30 text-indigo-400'};
+  el.className=`px-4 py-3 rounded-xl text-sm font-medium border backdrop-blur-sm ${s[type]||s.info} opacity-0 translate-x-8 transition-all duration-300`;
+  el.innerHTML=`<i class="fas fa-${type==='success'?'check-circle':type==='error'?'exclamation-circle':'info-circle'} mr-2"></i>${msg}`;
+  c.appendChild(el);
+  requestAnimationFrame(()=>{el.style.opacity='1';el.style.transform='translateX(0)';});
+  setTimeout(()=>{el.style.opacity='0';el.style.transform='translateX(8px)';setTimeout(()=>el.remove(),300);},4000);
+}
+
+// ── State ──
+let allData = [];
+let tabulator = null;
+let charts = {};
+let lastStats = null;
+
+// ── Init ──
+if (checkAuth()) {
+  loadSemesters();
+  loadData();
+}
+
+// ── Tabs ──
+function switchTab(tab) {
+  document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById('tab-' + tab).classList.remove('hidden');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  event.target.closest('.tab-btn').classList.add('active');
+  if (tab === 'charts') renderCharts();
+  if (tab === 'semester') refreshSemesterListFull();
+}
+
+// ── Semester ──
+async function loadSemesters() {
+  try {
+    const r = await api('/api/semesters');
+    const d = await r.json();
+    const sel = document.getElementById('semesterFilter');
+    sel.innerHTML = '<option value="">Semua Semester</option>' + d.semesters.map(s => `<option value="${s}">${s}</option>`).join('');
+    document.getElementById('semesterBadge').textContent = d.active;
+  } catch {}
+}
+
+// ── Load Data ──
+async function loadData() {
+  const sem = document.getElementById('semesterFilter').value;
+  try {
+    const r = await api(`/api/surveys${sem?'?semester='+encodeURIComponent(sem):''}`);
+    allData = await r.json();
+
+    const statsR = await api(`/api/stats${sem?'?semester='+encodeURIComponent(sem):''}`);
+    lastStats = await statsR.json();
+
+    document.getElementById('statTotal').textContent = lastStats.total;
+    document.getElementById('statAvg').textContent = lastStats.avg;
+    renderStatLevel(lastStats.avg);
+
+    // Table
+    const tableData = allData.map((d,i) => ({
+      id: d.id, no: i+1,
+      instansi: d.nama_instansi || '-',
+      responden: d.nama_responden || '-',
+      jabatan: d.jabatan_instansi || '-',
+      email: d.email || '-',
+      avg: calcAvg(d),
+      tgl: d.timestamp ? d.timestamp.slice(0,10) : '-'
+    }));
+
+    if (tabulator) { tabulator.destroy(); tabulator = null; }
+
+    const color = v => v>=4.5?'#34d399':v>=3.5?'#fbbf24':v>=2.5?'#f97316':v>0?'#ef4444':'#666';
+
+    tabulator = new Tabulator('#surveyTable', {
+      data: tableData,
+      layout: 'fitColumns',
+      pagination: true,
+      paginationSize: 10,
+      paginationSizeSelector: [5,10,20,50,100],
+      placeholder: '<div class="p-10 text-center text-zinc-600"><i class="fas fa-database text-2xl mb-2 block"></i>Belum ada data</div>',
+      langs: { id: { pagination: { first:'Pertama',last:'Terakhir',prev:'Sebelum',next:'Selanjut',page:'/ {0} ({1} total)',of:'dari',rows:' baris' }, headerFilters:{ default:'Filter...' } } },
+      columns: [
+        {title:'No',hozAlign:'center',width:50,formatter:'rownum'},
+        {title:'Instansi',field:'instansi',headerFilter:'input',minWidth:140},
+        {title:'Responden',field:'responden',headerFilter:'input',minWidth:120},
+        {title:'Jabatan',field:'jabatan',headerFilter:'input',minWidth:110},
+        {title:'Rata',field:'avg',hozAlign:'center',width:70,sorter:'number',
+          formatter: c => { const v=c.getValue(); return v>0?`<span style="color:${color(v)};font-weight:600">${v.toFixed(2)}</span>`:'-'; }
+        },
+        {title:'Tgl',field:'tgl',width:90},
+        {title:'Aksi',hozAlign:'center',width:90,headerSort:false,
+          formatter: c => `<button class="btn-action bg-indigo-500/20 hover:bg-indigo-500/40 text-indigo-400" onclick="openEdit(${c.getRow().getData().id})"><i class="fas fa-edit"></i></button><button class="btn-action bg-red-500/20 hover:bg-red-500/40 text-red-400 ml-1" onclick="del(${c.getRow().getData().id})"><i class="fas fa-trash"></i></button>`
+        }
+      ]
+    });
+    document.getElementById('dataCount').textContent = tableData.length + ' data';
+
+    // Re-render charts if visible
+    if (!document.getElementById('tab-charts').classList.contains('hidden')) renderCharts();
+  } catch (e) {
+    toast('Gagal load data: ' + e.message, 'error');
+  }
+}
+
+function renderStatLevel(avg) {
+  const el = document.getElementById('statLevel');
+  const a = parseFloat(avg) || 0;
+  let cls = 'text-zinc-500', txt = '-';
+  if (a >= 4.5) { cls = 'text-emerald-400'; txt = '★★★★★ Sangat Baik'; }
+  else if (a >= 4.0) { cls = 'text-blue-400'; txt = '★★★★ Baik'; }
+  else if (a >= 3.0) { cls = 'text-yellow-400'; txt = '★★★ Cukup'; }
+  else if (a > 0) { cls = 'text-red-400'; txt = '★★ Kurang'; }
+  el.className = `text-xl font-semibold ${cls}`;
+  el.textContent = txt;
+}
+
+function calcAvg(d) {
+  let t=0,c=0;
+  for(let i=1;i<=10;i++){const v=d[`q${i}`];if(v&&!isNaN(v)){t+=+v;c++;}}
+  return c?+(t/c).toFixed(2):0;
+}
+
+// ── Charts ──
+function renderCharts() {
+  if (!lastStats || !lastStats.questions) return;
+  const st = lastStats;
+
+  const scoreColor = s => s>=4.5?'#34d399':s>=4.0?'#6366f1':s>=3.5?'#fbbf24':s>=3.0?'#f97316':'#ef4444';
+  const labels = st.questions.map(q => q.label);
+  const avgs = st.questions.map(q => q.avg);
+  const colors = avgs.map(scoreColor);
+
+  // Destroy existing
+  Object.values(charts).forEach(c => c.destroy());
+  charts = {};
+
+  // Bar
+  charts.bar = new Chart(document.getElementById('chartBar'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Rata-rata',
+        data: avgs,
+        backgroundColor: colors.map(c => c + '33'),
+        borderColor: colors,
+        borderWidth: 2,
+        borderRadius: 6,
+        barPercentage: 0.6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 5, ticks: { stepSize: 1, color: '#71717a', callback: v => v.toFixed(1) }, grid: { color: '#27272a' } },
+        x: { ticks: { color: '#71717a' }, grid: { display: false } }
+      }
+    }
+  });
+
+  // Doughnut
+  const distLabels = ['Sangat Tidak Puas (1)', 'Tidak Puas (2)', 'Cukup (3)', 'Puas (4)', 'Sangat Puas (5)'];
+  const distColors = ['#ef4444', '#f97316', '#fbbf24', '#6366f1', '#34d399'];
+  charts.doughnut = new Chart(document.getElementById('chartDoughnut'), {
+    type: 'doughnut',
+    data: {
+      labels: distLabels,
+      datasets: [{ data: st.distribution, backgroundColor: distColors, borderColor: '#09090b', borderWidth: 3 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '60%',
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#a1a1aa', font: { size: 11 }, padding: 8, boxWidth: 12 } }
+      }
+    }
+  });
+
+  // Radar
+  charts.radar = new Chart(document.getElementById('chartRadar'), {
+    type: 'radar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Skor',
+        data: avgs,
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,0.15)',
+        borderWidth: 2,
+        pointBackgroundColor: colors,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { r: { min: 0, max: 5, ticks: { stepSize: 1, color: '#71717a', backdropColor: 'transparent' }, grid: { color: '#27272a' }, pointLabels: { color: '#a1a1aa', font: { size: 11 } } } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  // Per-question detail
+  const starHtml = avg => {
+    const full = Math.round(avg);
+    return '<span class="star">' + '★'.repeat(full) + '</span><span class="star-off">' + '☆'.repeat(5 - full) + '</span>';
+  };
+  const barHtml = avg => {
+    const w = Math.round((avg / 5) * 100);
+    return `<div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all" style="width:${w}%;background:${scoreColor(avg)}"></div></div>`;
+  };
+  const listHtml = st.questions.map((q, i) => `
+    <div class="flex items-center gap-3 bg-zinc-950 border border-zinc-800/60 rounded-xl px-4 py-3">
+      <span class="text-xs font-bold text-zinc-500 w-8">${q.label}</span>
+      <div class="flex-1 min-w-0">
+        <div class="text-xs text-zinc-300 truncate">${q.question}</div>
+        <div class="mt-1">${barHtml(q.avg)}</div>
+      </div>
+      <div class="text-right shrink-0">
+        <div class="text-sm font-semibold" style="color:${scoreColor(q.avg)}">${q.avg.toFixed(2)}</div>
+        <div class="text-xs">${starHtml(q.avg)}</div>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('questionDetailList').innerHTML = listHtml;
+}
+
+// ── Semester Management ──
+async function refreshSemesterListFull() {
+  try {
+    const r = await api('/api/semesters');
+    const d = await r.json();
+    const list = document.getElementById('semesterListFull');
+    const empty = document.getElementById('semesterEmpty');
+    if (!d.semesters.length) { list.innerHTML = ''; empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    list.innerHTML = d.semesters.map(s => {
+      const isActive = d.active === s;
+      return `
+      <div class="flex items-center justify-between bg-zinc-950 border ${isActive ? 'border-indigo-500/40' : 'border-zinc-800/60'} rounded-xl px-4 py-3 transition-all hover:border-zinc-700">
+        <div class="flex items-center gap-3">
+          <span class="w-8 h-8 rounded-lg flex items-center justify-center text-sm ${isActive ? 'bg-indigo-600/20 text-indigo-400' : 'bg-zinc-800 text-zinc-500'}">
+            <i class="fas ${isActive ? 'fa-check-circle' : 'fa-calendar'}"></i>
+          </span>
+          <div>
+            <div class="text-sm ${isActive ? 'text-indigo-400 font-medium' : 'text-zinc-300'}">${s}</div>
+            ${isActive ? '<div class="text-xs text-indigo-600 mt-0.5">Semester Aktif</div>' : ''}
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          ${!isActive ? `<button onclick="setActive('${s}')" class="btn-action bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400" title="Aktifkan"><i class="fas fa-check"></i></button>` : ''}
+          <button onclick="openEditSemester('${s}')" class="btn-action bg-zinc-800 hover:bg-zinc-700 text-zinc-400" title="Edit"><i class="fas fa-pen"></i></button>
+          ${!isActive ? `<button onclick="deleteSemester('${s}')" class="btn-action bg-red-500/10 hover:bg-red-500/20 text-red-400" title="Hapus"><i class="fas fa-trash"></i></button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  } catch {}
+}
+
+async function setActive(sem) {
+  try {
+    await api('/api/semesters/active', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ semester: sem }) });
+    toast('Semester aktif: ' + sem);
+    refreshSemesterListFull();
+    loadSemesters();
+    loadData();
+  } catch { toast('Gagal ubah semester', 'error'); }
+}
+
+async function addSemester() {
+  const sem = document.getElementById('newSemester').value.trim();
+  if (!sem) return toast('Nama semester wajib diisi', 'error');
+  try {
+    const r = await api('/api/semesters/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ semester: sem }) });
+    const res = await r.json();
+    if (res.success) { document.getElementById('newSemester').value = ''; toast('Semester ditambahkan'); refreshSemesterListFull(); loadSemesters(); }
+  } catch { toast('Gagal tambah semester', 'error'); }
+}
+
+async function deleteSemester(sem) {
+  if (!confirm(`Hapus semester "${sem}"?`)) return;
+  try {
+    await api('/api/semesters/' + encodeURIComponent(sem), { method: 'DELETE' });
+    toast('Semester dihapus');
+    refreshSemesterListFull();
+    loadSemesters();
+  } catch { toast('Gagal hapus semester', 'error'); }
+}
+
+function openEditSemester(sem) {
+  document.getElementById('editSemOld').value = sem;
+  document.getElementById('editSemNew').value = sem;
+  document.getElementById('editSemesterModal').classList.remove('hidden');
+}
+function closeEditSemester() { document.getElementById('editSemesterModal').classList.add('hidden'); }
+
+async function saveEditSemester() {
+  const oldName = document.getElementById('editSemOld').value;
+  const newName = document.getElementById('editSemNew').value.trim();
+  if (!newName) return toast('Nama semester wajib diisi', 'error');
+  if (newName === oldName) { closeEditSemester(); return; }
+  try {
+    const r = await api('/api/semesters', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ oldName, newName }) });
+    const res = await r.json();
+    if (res.success) { toast('Semester diupdate'); closeEditSemester(); refreshSemesterListFull(); loadSemesters(); loadData(); }
+    else toast(res.error || 'Gagal update', 'error');
+  } catch { toast('Gagal update semester', 'error'); }
+}
+
+// ── Edit ──
+async function openEdit(id) {
+  const d = allData.find(x => x.id === id);
+  if (!d) return;
+  document.getElementById('editId').value = id;
+  document.getElementById('e_instansi').value = d.nama_instansi || '';
+  document.getElementById('e_tingkatan').value = d.tingkatan_instansi || 'Pusat';
+  document.getElementById('e_alamat').value = d.alamat_instansi || '';
+  document.getElementById('e_responden').value = d.nama_responden || '';
+  document.getElementById('e_jabatan').value = d.jabatan_instansi || '';
+  document.getElementById('e_deskripsi').value = d.deskripsi_kerja_sama || '';
+  for (let i = 1; i <= 10; i++) document.getElementById(`e_q${i}`).value = d[`q${i}`] || 0;
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function closeEdit() { document.getElementById('editModal').classList.add('hidden'); }
+
+document.getElementById('editForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('editId').value;
+  const data = {
+    nama_instansi: document.getElementById('e_instansi').value,
+    tingkatan_instansi: document.getElementById('e_tingkatan').value,
+    alamat_instansi: document.getElementById('e_alamat').value,
+    nama_responden: document.getElementById('e_responden').value,
+    jabatan_instansi: document.getElementById('e_jabatan').value,
+    deskripsi_kerja_sama: document.getElementById('e_deskripsi').value,
+  };
+  for (let i = 1; i <= 10; i++) data[`q${i}`] = +document.getElementById(`e_q${i}`).value;
+  try {
+    const r = await api(`/api/surveys/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const res = await r.json();
+    if (res.success) { toast('Data berhasil diupdate'); closeEdit(); loadData(); }
+    else toast(res.error || 'Gagal update', 'error');
+  } catch { toast('Kesalahan server', 'error'); }
+});
+
+// ── Delete ──
+async function del(id) {
+  const d = allData.find(x => x.id === id);
+  if (!confirm(`Hapus data "${d?.nama_instansi || 'ini'}"?`)) return;
+  try {
+    const r = await api(`/api/surveys/${id}`, { method: 'DELETE' });
+    const res = await r.json();
+    if (res.success) { toast('Data berhasil dihapus'); loadData(); }
+    else toast(res.error || 'Gagal hapus', 'error');
+  } catch { toast('Kesalahan server', 'error'); }
+}
+
+// ── Export ──
+async function exportExcel() {
+  const sem = document.getElementById('semesterFilter').value;
+  try {
+    const r = await api(`/api/excel${sem ? '?semester=' + encodeURIComponent(sem) : ''}`);
+    const blob = await r.blob();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'survey_export.xlsx'; a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Excel berhasil diunduh');
+  } catch { toast('Gagal export', 'error'); }
+}
+
+async function exportWord() {
+  const sem = document.getElementById('semesterFilter').value;
+  try {
+    const r = await api(`/api/word${sem ? '?semester=' + encodeURIComponent(sem) : ''}`);
+    const blob = await r.blob();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'survey_laporan.docx'; a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Word berhasil diunduh');
+  } catch { toast('Gagal export Word', 'error'); }
+}
+
+function importExcel() { document.getElementById('importModal').classList.remove('hidden'); }
+function closeImport() { document.getElementById('importModal').classList.add('hidden'); }
+
+async function doImport() {
+  const file = document.getElementById('importFile').files[0];
+  if (!file) return toast('Pilih file dulu', 'error');
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await api('/api/import', { method: 'POST', body: fd });
+    const res = await r.json();
+    if (res.success) { toast(`${res.imported} data berhasil diimport`); closeImport(); loadData(); }
+    else toast(res.error || 'Gagal import', 'error');
+  } catch { toast('Kesalahan server', 'error'); }
+}
+</script>
+</body>
+</html>

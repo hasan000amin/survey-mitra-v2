@@ -1,0 +1,5 @@
+node_modules/
+data/survey.db*
+data/*.db*
+test_*.docx
+.env
